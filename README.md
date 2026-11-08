@@ -3,8 +3,6 @@
 **Search your own study notes by meaning, not exact words**, powered by an HNSW graph
 index written from scratch in C.
 
-> Data Structures and Applications (CS233AI) · Experiential Learning project ·
-> RV College of Engineering, Bengaluru
 
 ---
 
