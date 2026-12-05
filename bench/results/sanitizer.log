@@ -1,0 +1,154 @@
+clang version 23.1.7 (https://github.com/llvm/llvm-project.git 6532c21545b74e8dbc62183785d397da73e2442e)
+Target: x86_64-w64-windows-gnu
+Thread model: posix
+InstalledDir: <project>/c/build/llvm-mingw-20261202-ucrt-x86_64/bin
+Configuration file: <project>/c/build/llvm-mingw-20261202-ucrt-x86_64/bin/x86_64-w64-windows-gnu.cfg
+mingw32-make: Entering directory '<project>/c'
+<project>/c/build/llvm-mingw-20261202-ucrt-x86_64/bin/mingw32-make.exe BUILD=build-sanitize TRACK_ALLOCATIONS=1 CFLAGS="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined" test
+mingw32-make[1]: Entering directory '<project>/c'
+mkdir "build-sanitize"
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c ../tests/test_distance.c -o build-sanitize/test_distance.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c distance.c -o build-sanitize/distance.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c heap.c -o build-sanitize/heap.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c vector_store.c -o build-sanitize/vector_store.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c bruteforce.c -o build-sanitize/bruteforce.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c hnsw.c -o build-sanitize/hnsw.o
+clang -I. -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c ../tests/allocation_tracker.c -o build-sanitize/allocation_tracker.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c ../tests/test_heap.c -o build-sanitize/test_heap.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c ../tests/test_search_layer.c -o build-sanitize/test_search_layer.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c ../tests/test_recall.c -o build-sanitize/test_recall.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c main_cli.c -o build-sanitize/main_cli.o
+clang -fsanitize=address,undefined build-sanitize/test_distance.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/allocation_tracker.o -o build-sanitize/test_distance.exe -lm
+clang -fsanitize=address,undefined build-sanitize/test_heap.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/allocation_tracker.o -o build-sanitize/test_heap.exe -lm
+clang -fsanitize=address,undefined build-sanitize/test_search_layer.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/allocation_tracker.o -o build-sanitize/test_search_layer.exe -lm
+clang -fsanitize=address,undefined build-sanitize/test_recall.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/allocation_tracker.o -o build-sanitize/test_recall.exe -lm
+clang -fsanitize=address,undefined build-sanitize/main_cli.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/allocation_tracker.o -o build-sanitize/hnsw_cli.exe -lm
+"./build-sanitize/test_distance.exe"
+distance, vector storage, and brute-force tests passed
+Project allocation check: 4 allocations, 0 live at exit
+"./build-sanitize/test_heap.exe"
+min-heap, max-heap, and bounded top-k tests passed (4096 randomized items)
+Project allocation check: 3 allocations, 0 live at exit
+"./build-sanitize/test_search_layer.exe"
+search_layer tests passed (early stop, multiple entries, cycles, and stamp rollover)
+Project allocation check: 2 allocations, 0 live at exit
+"./build-sanitize/test_recall.exe"
+graph links passed in both modes (degree caps, duplicates, self-links, and IDs)
+2D: recall@10 1.000 (N=10000, queries=100, efSearch=32)
+128D: recall@10 0.957 (N=10000, queries=100, efSearch=128)
+Project allocation check: 42331 allocations, 0 live at exit
+"./build-sanitize/hnsw_cli.exe" test
+Project allocation check: 151 allocations, 0 live at exit
+CLI smoke test passed for squared L2 and cosine.
+mingw32-make[1]: Leaving directory '<project>/c'
+mingw32-make: Leaving directory '<project>/c'
+mingw32-make: Entering directory '<project>/c'
+<project>/c/build/llvm-mingw-20261202-ucrt-x86_64/bin/mingw32-make.exe BUILD=build-sanitize TRACK_ALLOCATIONS=1 CFLAGS="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined" bench BENCH_SUFFIX=_sanitized
+mingw32-make[1]: Entering directory '<project>/c'
+"./build-sanitize/hnsw_cli.exe" bench --metric l2 --m 16 --ef-construction 200 --ef-search 16,32,64,128,192,256 --queries 1000 --seed 42 --dataset uniform --dim 2 --n 10000 --neighbour heuristic --csv "../bench/results/random_2d_sanitized.csv"
+N=10000 dim=2 metric=l2 M=16 efConstruction=200 seed=42 neighbour=NEIGHBOUR_HEURISTIC queries=1000 k=10 dataset=uniform efSearch=16,32,64,128,192,256
+Build 1.290 s | index vectors + links 1911296 bytes (1.82 MiB) | vectors 131072 bytes | links 1780224 bytes
+
+Method      efSearch  Recall@10  Evals/query     us/query      Speedup      % checked
+Brute force        -    100.00%      10000.0      129.155        1.00x        100.00%
+HNSW              16    100.00%        123.0       11.529       11.20x          1.23%
+HNSW              32    100.00%        151.9       16.109        8.02x          1.52%
+HNSW              64    100.00%        204.1       29.539        4.37x          2.04%
+HNSW             128    100.00%        295.8       62.963        2.05x          2.96%
+HNSW             192    100.00%        380.2       81.898        1.58x          3.80%
+HNSW             256    100.00%        461.2      113.269        1.14x          4.61%
+Project allocation check: 21671 allocations, 0 live at exit
+"./build-sanitize/hnsw_cli.exe" bench --metric l2 --m 16 --ef-construction 200 --ef-search 16,32,64,128,192,256 --queries 1000 --seed 42 --dataset uniform --dim 128 --n 10000 --neighbour simple --csv "../bench/results/random_128d_simple_sanitized.csv"
+N=10000 dim=128 metric=l2 M=16 efConstruction=200 seed=42 neighbour=NEIGHBOUR_SIMPLE queries=1000 k=10 dataset=uniform efSearch=16,32,64,128,192,256
+Build 11.667 s | index vectors + links 9967424 bytes (9.51 MiB) | vectors 8388608 bytes | links 1578816 bytes
+
+Method      efSearch  Recall@10  Evals/query     us/query      Speedup      % checked
+Brute force        -    100.00%      10000.0     3434.319        1.00x        100.00%
+HNSW              16     38.58%        571.1      220.215       15.60x          5.71%
+HNSW              32     54.44%        928.2      371.857        9.24x          9.28%
+HNSW              64     71.83%       1521.5      660.838        5.20x         15.21%
+HNSW             128     86.04%       2519.5     1047.056        3.28x         25.19%
+HNSW             192     92.27%       3322.4     1547.307        2.22x         33.22%
+HNSW             256     95.09%       3983.9     1704.819        2.01x         39.84%
+Project allocation check: 21671 allocations, 0 live at exit
+"./build-sanitize/hnsw_cli.exe" bench --metric l2 --m 16 --ef-construction 200 --ef-search 16,32,64,128,192,256 --queries 1000 --seed 42 --dataset uniform --dim 128 --n 10000 --neighbour heuristic --csv "../bench/results/random_128d_sanitized.csv"
+N=10000 dim=128 metric=l2 M=16 efConstruction=200 seed=42 neighbour=NEIGHBOUR_HEURISTIC queries=1000 k=10 dataset=uniform efSearch=16,32,64,128,192,256
+Build 24.318 s | index vectors + links 10065280 bytes (9.60 MiB) | vectors 8388608 bytes | links 1676672 bytes
+
+Method      efSearch  Recall@10  Evals/query     us/query      Speedup      % checked
+Brute force        -    100.00%      10000.0     3305.968        1.00x        100.00%
+HNSW              16     37.40%        594.3      230.355       14.35x          5.94%
+HNSW              32     54.12%        972.3      380.829        8.68x          9.72%
+HNSW              64     72.28%       1613.5      652.305        5.07x         16.14%
+HNSW             128     87.60%       2696.8     1143.077        2.89x         26.97%
+HNSW             192     93.69%       3589.5     1492.405        2.22x         35.89%
+HNSW             256     96.39%       4330.2     1854.464        1.78x         43.30%
+Project allocation check: 21671 allocations, 0 live at exit
+"./build-sanitize/hnsw_cli.exe" bench --metric l2 --m 16 --ef-construction 200 --ef-search 16,32,64,128,192,256 --queries 1000 --seed 42 --dataset clustered --dim 128 --n 10000 --neighbour heuristic --csv "../bench/results/clustered_128d_10000_sanitized.csv"
+N=10000 dim=128 metric=l2 M=16 efConstruction=200 seed=42 neighbour=NEIGHBOUR_HEURISTIC queries=1000 k=10 dataset=clustered efSearch=16,32,64,128,192,256 clusters=50 sigma/centre_spread=0.10
+Build 8.762 s | index vectors + links 10092672 bytes (9.63 MiB) | vectors 8388608 bytes | links 1704064 bytes
+
+Method      efSearch  Recall@10  Evals/query     us/query      Speedup      % checked
+Brute force        -    100.00%      10000.0     3267.163        1.00x        100.00%
+HNSW              16     98.55%        229.0      102.398       31.91x          2.29%
+HNSW              32     99.87%        254.3      116.098       28.14x          2.54%
+HNSW              64    100.00%        267.7      142.908       22.86x          2.68%
+HNSW             128    100.00%        283.9      178.156       18.34x          2.84%
+HNSW             192    100.00%        333.8      214.118       15.26x          3.34%
+HNSW             256    100.00%        581.8      344.972        9.47x          5.82%
+Project allocation check: 21672 allocations, 0 live at exit
+"./build-sanitize/hnsw_cli.exe" bench --metric l2 --m 16 --ef-construction 200 --ef-search 16,32,64,128,192,256 --queries 1000 --seed 42 --dataset clustered --dim 128 --n 100000 --neighbour heuristic --csv "../bench/results/clustered_128d_100000_sanitized.csv"
+N=100000 dim=128 metric=l2 M=16 efConstruction=200 seed=42 neighbour=NEIGHBOUR_HEURISTIC queries=1000 k=10 dataset=clustered efSearch=16,32,64,128,192,256 clusters=50 sigma/centre_spread=0.10
+Build 178.718 s | index vectors + links 83907912 bytes (80.02 MiB) | vectors 67108864 bytes | links 16799048 bytes
+
+Method      efSearch  Recall@10  Evals/query     us/query      Speedup      % checked
+Brute force        -    100.00%     100000.0    39638.907        1.00x        100.00%
+HNSW              16     71.49%        503.8      627.677       63.15x          0.50%
+HNSW              32     86.85%        755.2      788.182       50.29x          0.76%
+HNSW              64     96.33%       1124.6      740.376       53.54x          1.12%
+HNSW             128     99.30%       1546.0     1065.948       37.19x          1.55%
+HNSW             192     99.68%       1764.1     1107.499       35.79x          1.76%
+HNSW             256     99.94%       1890.2     1181.242       33.56x          1.89%
+Project allocation check: 207559 allocations, 0 live at exit
+mingw32-make[1]: Leaving directory '<project>/c'
+mingw32-make: Leaving directory '<project>/c'
+Milestone 6 full test suite
+mingw32-make: Entering directory '<project>/c'
+<project>/c/build/llvm-mingw-20261202-ucrt-x86_64/bin/mingw32-make.exe BUILD=build-sanitize TRACK_ALLOCATIONS=1 CFLAGS="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined" test
+mingw32-make[1]: Entering directory '<project>/c'
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c hnsw.c -o build-sanitize/hnsw.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c hnsw_io.c -o build-sanitize/hnsw_io.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c ../tests/test_search_layer.c -o build-sanitize/test_search_layer.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c ../tests/test_recall.c -o build-sanitize/test_recall.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c ../tests/test_persistence.c -o build-sanitize/test_persistence.o
+clang -I. -Dmalloc=tracked_malloc -Dcalloc=tracked_calloc -Drealloc=tracked_realloc -Dfree=tracked_free -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -MMD -MP -c main_cli.c -o build-sanitize/main_cli.o
+clang -fsanitize=address,undefined build-sanitize/test_distance.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/hnsw_io.o build-sanitize/allocation_tracker.o -o build-sanitize/test_distance.exe -lm
+clang -fsanitize=address,undefined build-sanitize/test_heap.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/hnsw_io.o build-sanitize/allocation_tracker.o -o build-sanitize/test_heap.exe -lm
+clang -fsanitize=address,undefined build-sanitize/test_search_layer.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/hnsw_io.o build-sanitize/allocation_tracker.o -o build-sanitize/test_search_layer.exe -lm
+clang -fsanitize=address,undefined build-sanitize/test_recall.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/hnsw_io.o build-sanitize/allocation_tracker.o -o build-sanitize/test_recall.exe -lm
+clang -fsanitize=address,undefined build-sanitize/test_persistence.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/hnsw_io.o build-sanitize/allocation_tracker.o -o build-sanitize/test_persistence.exe -lm
+clang -fsanitize=address,undefined build-sanitize/main_cli.o build-sanitize/distance.o build-sanitize/heap.o build-sanitize/vector_store.o build-sanitize/bruteforce.o build-sanitize/hnsw.o build-sanitize/hnsw_io.o build-sanitize/allocation_tracker.o -o build-sanitize/hnsw_cli.exe -lm
+"./build-sanitize/test_distance.exe"
+distance, vector storage, and brute-force tests passed
+Project allocation check: 4 allocations, 0 live at exit
+"./build-sanitize/test_heap.exe"
+min-heap, max-heap, and bounded top-k tests passed (4096 randomized items)
+Project allocation check: 3 allocations, 0 live at exit
+"./build-sanitize/test_search_layer.exe"
+Project allocation check: 2 allocations, 0 live at exit
+search_layer tests passed (early stop, multiple entries, cycles, and stamp rollover)
+"./build-sanitize/test_recall.exe"
+Project allocation check: 42331 allocations, 0 live at exit
+graph links passed in both modes (degree caps, duplicates, self-links, and IDs)
+2D: recall@10 1.000 (N=10000, queries=100, efSearch=32)
+128D: recall@10 0.957 (N=10000, queries=100, efSearch=128)
+"./build-sanitize/test_persistence.exe" "build-sanitize/test_persistence.hnsw"
+Save/load L2 + heuristic: identical IDs and bitwise distances for 1000 queries
+Save/load cosine + simple: identical IDs and bitwise distances for 1000 queries
+Persistence checks passed for empty, replaced, invalid, and truncated files
+Project allocation check: 8682 allocations, 0 live at exit
+"./build-sanitize/hnsw_cli.exe" test
+Project allocation check: 151 allocations, 0 live at exit
+CLI smoke test passed for squared L2 and cosine.
+mingw32-make[1]: Leaving directory '<project>/c'
+mingw32-make: Leaving directory '<project>/c'

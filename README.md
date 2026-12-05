@@ -1,135 +1,107 @@
-# Semantic Search for Study Notes
+# Intelligent Search for Study Notes
 
-**Search your own study notes by meaning, not exact words**, powered by an HNSW graph
-index written from scratch in C.
+Search your study notes by meaning in a local browser app. Python extracts text from PDF, HTML, Word, and PowerPoint files and embeds it with all-MiniLM-L6-v2. A C11 HNSW index ranks nearby chunks. The interface links back to notes and shows how HNSW compares with brute-force search.
 
+## Build and test
 
----
+Use GCC and GNU Make. Run these commands from the project root on Linux or macOS.
 
-## The problem
-
-Students keep notes as dozens of PDFs, slides and scanned pages across every subject.
-When they need something, they remember the *idea*, not the exact words or the file it is in.
-But every search on a laptop, from folder search to Ctrl+F, only matches exact words.
-
-**Example:** searching *"back button"* gives 0 results, even though the answer is on
-page 7 of `Unit2_Stacks.pdf`, written as *"browser history is stored in a stack"*.
-Same idea, different words, so keyword search misses it.
-
-## The idea
-
-1. **Notes become points.** A small, pre-trained embedding model turns each chunk of notes
-   into a list of 384 numbers. Chunks with similar meaning get nearby points.
-2. **The question becomes a point**, converted the same way.
-3. **The closest points are the answer.** Finding them quickly, without comparing the
-   question against every note, is the data-structure problem this project solves in C.
-
-The result: type a question in plain English, and get back the exact PDF and page that
-answers it, even when none of your words appear on that page.
-
-## How it works
-
-```mermaid
-flowchart LR
-    A[Notes folder<br/>PDFs by subject] --> B[Python<br/>read PDFs, text to 384 numbers]
-    B --> C[C engine<br/>builds the HNSW index]
-    C --> D[(Index file)]
-    Q[Your question] --> P[Python<br/>question to 384 numbers]
-    P --> S[C engine<br/>finds the closest notes]
-    S --> W[Web page<br/>results + search replay]
+```sh
+make -C c all test
+make -C c bench
 ```
 
-| Part | Language | Responsibility |
-| --- | --- | --- |
-| Engine | C | **Every data structure and the search itself** |
-| Pipeline | Python | Extract PDF text, split into chunks, run the embedding model |
-| Server | Python | Start the engine, pass questions to it |
-| Web page | HTML / JS | Show results, open the PDF at the right page, visualise the search |
+On Windows, use the 64-bit MSYS2 MinGW GCC and Make. The default MSYS2 installation uses `C:\msys64\mingw64\bin`. Run these commands in PowerShell.
 
-Python and JavaScript only convert, send and draw. They never search, sort or store the
-index. Everything runs **offline on the laptop**; notes never leave the machine.
-
-## Data structures (all in C, from scratch)
-
-| Data structure | Its job |
-| --- | --- |
-| **Layered graph (HNSW index)**, adjacency lists per layer | Links each note to its most similar notes; upper layers hold fewer notes for long jumps |
-| **Min-heap** (priority queue) | Candidate list: always explore the closest unchecked note next |
-| **Max-heap** (priority queue) | Keeps the best *k* results; the worst sits on top and is dropped in O(log k) |
-| **Dynamic arrays** | Vectors and note records (file, page, snippet), indexed by note ID |
-| **Visited array** | No note is compared twice in one search |
-| **Brute-force scan** | Exact baseline used to check correctness and measure speed-up |
-
-### What is HNSW?
-
-**Hierarchical Navigable Small World** is a graph-based search index. Every note is linked
-to its most similar notes, and the links are stacked in layers: a few long-distance links
-at the top, every note at the bottom. A search starts at the top layer, moves towards the
-question, and drops down a layer whenever it can't get any closer, like taking a metro,
-then a bus, then walking the last bit.
-
-Distance is **squared Euclidean distance** (the square root is skipped because it never
-changes which note is closest). Note vectors are unit length, so the ranking matches
-cosine similarity.
-
-## How we evaluate it
-
-- **Speed comparison:** query time and number of notes compared, HNSW vs brute force.
-- **Accuracy check:** recall@10, the share of the true 10 closest notes that HNSW also returns.
-- **Scale test:** both methods on a 100,000-vector subset of the public SIFT benchmark.
-
-## Project status
-
-- [x] Project setup, toolchain checks and engine protocol
-- [ ] Vector store, distance, brute force and heaps *(design done)*
-- [ ] HNSW insert and search
-- [ ] Engine program: commands, save and load
-- [ ] Python pipeline: PDFs to vectors
-- [ ] Server and search page
-- [ ] Visuals: search replay, comparison panel, notes map
-- [ ] Evaluation and report
-
-## Repository layout
-
-```
-engine/      C engine: every data structure (include/, src/, tests/, Makefile)
-pipeline/    Python: PDF reading, chunking, embeddings
-server/      Python: runs the engine, serves the page
-web/         Search page and visuals
-bench/       Evaluation scripts and results
-data/        Notes and saved index (kept out of git)
-docs/        protocol.md (engine contract), design.md (design notes)
+```powershell
+$env:Path = 'C:\msys64\mingw64\bin;' + $env:Path
+mingw32-make -C c all test
+mingw32-make -C c bench
 ```
 
-## Getting started
+The `lib` target builds `c/build/libhnsw.so` on Unix or `c/build/libhnsw.dll` on Windows. The `cli` target builds `c/build/hnsw_cli` or `c/build/hnsw_cli.exe`. The `test` target runs the unit tests and the CLI smoke test. The `bench` target runs the five standard benchmark configurations, prints a table for each, and writes the results under `bench/results`.
 
-**Requirements:** gcc (MinGW-w64 on Windows, or any gcc on Linux), make, Python 3.10+.
+Use a compiler with both AddressSanitizer and UndefinedBehaviorSanitizer runtimes to run the sanitizer build.
 
-```
-# C toolchain check
-cd engine
-make check            # Windows/MinGW: mingw32-make check
-
-# Python packages
-cd ..
-pip install -r requirements.txt
-python pipeline/check_setup.py
+```sh
+make -C c sanitize
+make -C c sanitize-bench
 ```
 
-## Documentation
+With LLVM-MinGW on Windows, add its `bin` directory to `PATH` so the sanitizer DLL can load. Use the following commands. The Windows sanitizer build also tracks live project allocations at exit.
 
-- [`docs/protocol.md`](docs/protocol.md): how the server talks to the engine, and the file formats
-- [`docs/design.md`](docs/design.md): design notes for each build step
+```powershell
+mingw32-make -C c CC=clang sanitize
+mingw32-make -C c CC=clang sanitize-bench
+```
 
-## Tech stack
+Sanitized benchmark CSVs have the suffix `_sanitized.csv`.
 
-C99 · Python 3 (PyMuPDF, sentence-transformers with all-MiniLM-L6-v2, Flask) · HTML/CSS/JavaScript
+## Test the Python wrapper
 
-## References
+Build the normal shared library with `mingw32-make -C c lib` on Windows or `make -C c lib` on Linux. With NumPy and pytest installed, run `python -m pytest -s tests/test_wrapper.py` from the project root. Use `from python.hnsw_wrapper import HNSWIndex` to open an index from Python. Use the index as a context manager to release its C memory when leaving the block.
 
-1. Malkov, Y. A., & Yashunin, D. A. (2020). Efficient and robust approximate nearest neighbor
-   search using hierarchical navigable small world graphs. *IEEE TPAMI, 42*(4), 824–836.
-2. Reimers, N., & Gurevych, I. (2019). Sentence-BERT: Sentence embeddings using Siamese
-   BERT-networks. *EMNLP-IJCNLP 2019*, 3982–3992.
-3. Jégou, H., Douze, M., & Schmid, C. (2011). Product quantization for nearest neighbor
-   search. *IEEE TPAMI, 33*(1), 117–128.
+## Search the sample notes
+
+Build the normal shared library and install `python/requirements.txt` into your Python environment. The first ingest uses the Hugging Face model download flag.
+
+```powershell
+python -m pip install -r python/requirements.txt
+python -m python.ingest --download-model
+python -m python.query_cli "how does the browser back button remember pages"
+python -m pytest tests/test_wrapper.py tests/test_ingest.py
+```
+
+The model cache is in `.cache/models`. It lets later ingest and query runs work offline. Place PDF, HTML, HTM, DOCX, or PPTX files in `Notes/<Subject>/` or its subfolders. Ingest maps the folder `1` to DSA. If `Notes/` does not exist, ingest creates the sample notes. The default output directory is `artifacts/`, where ingest writes `vectors.npy`, `meta.json` and `index.bin`. Use `--notes-dir` and `--output-dir` to choose a separate corpus and its output location.
+
+## Open the local web app
+
+After the first ingest, run `python -m python.server` from the project root and open <http://127.0.0.1:8000/>. The app supports page links, related notes, and a replay of the C search trace. Select **Reindex notes** after adding or updating notes. The server keeps the previous index available until the replacement is ready.
+
+Notes Galaxy plots one dot per chunk using a two-dimensional NumPy PCA projection. Ingest writes the coordinates to `artifacts/projection.json`. Pan by dragging, and zoom with the wheel or the buttons. Click a dot to open its note card. A search outlines the matching dots and overlays the trace. **Related** highlights outgoing layer-0 neighbours in amber.
+
+Select **Run race** to compare HNSW with a brute-force scan over the same query vector. HNSW's counter follows distance evaluations in the trace. The brute-force counter illustrates a sequential scan. The displayed times come from the C searches and exclude embedding and replay. Recall is the fraction of exact matches recovered by HNSW.
+
+With the model cached and the normal shared library built, run `python -m pytest -s tests/test_wrapper.py tests/test_ingest.py tests/test_server.py` to test the wrapper, ingest, and web API.
+
+## Run a custom benchmark
+
+```powershell
+./c/build/hnsw_cli.exe bench --n 10000 --dim 128 --m 16 --ef-construction 200 --ef-search '16,32,64,128,192,256' --queries 1000 --seed 42 --metric l2 --dataset uniform --neighbour heuristic --csv bench/results/random_128d.csv
+```
+
+## SIFT1M benchmark
+
+Extract `sift_base.fvecs`, `sift_query.fvecs`, and `sift_groundtruth.ivecs` from the
+TexMex `sift.tar.gz` archive into `bench/datasets/sift/sift/`. On Linux run:
+
+```sh
+make -C c BUILD=build/sift sift
+./c/build/sift/sift_bench bench/datasets/sift/sift 100000 bench/results/sift_100k.csv
+./c/build/sift/sift_bench bench/datasets/sift/sift 1000000 bench/results/sift_1m.csv
+python bench/plot_sift.py
+```
+
+On Windows use `mingw32-make` with an x64 toolchain and run `sift_bench.exe`.
+Plotting requires Matplotlib. Both stages use the first 1,000 queries. The 100k
+stage computes its reference top-10 against the first 100,000 base vectors. The
+1M stage uses the shipped ground truth and checks its top-10 sets against brute
+force for the first 100 queries. Brute-force timing in both stages comes from
+all 1,000 queries against the index's resident vector array. Reported memory is
+the sum of used vector bytes and allocated adjacency ID bytes.
+
+On Unix, use `./c/build/hnsw_cli` and the same arguments. The other options include `--neighbour simple` for closest-M selection, `--dataset clustered` for a Gaussian mixture, and `--metric cosine` for cosine search. Use `--csv -` for machine-readable stdout. The CLI's `test` subcommand runs a small end-to-end check for both metrics.
+
+## Use the C API
+
+- `hnsw_create` sets the dimension, metric, graph degree parameter `M`, construction search width, and seed. It defaults to heuristic neighbour selection. Use `hnsw_create_with_mode` to choose either mode explicitly.
+- `hnsw_insert` copies a vector and returns its sequential ID, starting at zero.
+- `hnsw_search` returns the number of results written to the ID and distance arrays. Allocate room for at least `min(k, index size)` entries.
+- `hnsw_search_trace` returns the same results and records events up to the caller's trace capacity. The truncation flag indicates that there were more events. Edge events carry the outgoing adjacency source as `from_id`. A layer drop records the same node and its distance on the new lower layer, with `from_id=-1`. The next edge on that layer has its own event. Entry and final result events also use `from_id=-1`. `hnsw_get_neighbours` copies the outgoing IDs at a requested layer.
+- `bruteforce_search` takes a contiguous array of finite vectors and returns the exact top-k for the chosen metric.
+- `hnsw_save` writes one binary index file and returns 1 on success. `hnsw_load` returns an index ready for search and insertion, or `NULL` if the file cannot be loaded.
+- `hnsw_free` releases the graph, vectors, and scratch buffers.
+
+Lower distances are closer. Cosine search normalizes vectors on insertion and normalizes each query once. It gives a zero vector cosine distance 1. Calls using the same index must be serialized because the index reuses its search workspace.
+
+See [report notes](docs/REPORT_NOTES.md) for the algorithm, data structures, file format, complexity, and benchmark results.

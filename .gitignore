@@ -1,26 +1,25 @@
-# Notes and saved indexes stay local (private, large)
-data/*
-!data/notes/
-!data/index/
-data/notes/*
-data/index/*
-!data/notes/.gitkeep
-!data/index/.gitkeep
-
-# C build output
-engine/build/
-*.o
+# Ignore local build products and temporary toolchains.
+/c/build/
+/c/build-sanitize/
+/build/
 *.exe
-*.out
-
-# Python
+*.dll
+*.so
+*.o
+*.d
 __pycache__/
-*.pyc
+.pytest_cache/
 .venv/
-venv/
-
-# Editors / OS
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
+/.cache/
+/Notes/
+/artifacts/
+*.npy
+*.fvecs
+*.ivecs
+*.bvecs
+sift*.tar.gz
+sift*.tgz
+sift*.tar
+/bench/datasets/
+/bench/sift*/
+!/bench/results/*.csv

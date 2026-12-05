@@ -1,5 +1,2 @@
-# Keep line endings consistent between Windows and Linux
-* text=auto eol=lf
+# Keep PDF bytes and cross-reference offsets intact across platforms.
 *.pdf binary
-*.png binary
-*.bin binary

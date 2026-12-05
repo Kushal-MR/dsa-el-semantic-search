@@ -1,0 +1,12 @@
+# Runtime dependencies for the local PDF ingest and query commands.
+numpy
+torch>=2.6
+sentence-transformers==3.4.1
+transformers==4.51.3
+pypdf
+python-docx>=1.2
+python-pptx>=1.0
+reportlab
+fastapi
+uvicorn
+httpx

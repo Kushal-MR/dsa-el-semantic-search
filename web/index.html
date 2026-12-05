@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Study Notes</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/galaxy.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-row">
+      <a class="brand" href="/" aria-label="Study Notes home"><span aria-hidden="true">≡</span> Study Notes</a>
+      <button id="reindex" class="secondary" type="button">Reindex notes</button>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="search-area" aria-labelledby="title">
+      <h1 id="title">Find a concept in your notes</h1>
+      <form id="search-form" role="search">
+        <label class="visually-hidden" for="question">Search question</label>
+        <input id="question" name="query" type="search" required maxlength="500"
+               placeholder="How does the browser back button remember pages?">
+        <button id="search-button" type="submit">Search</button>
+        <button id="race-button" class="secondary" type="submit">Run race</button>
+      </form>
+      <p id="index-status" class="status" role="status"></p>
+      <p id="search-error" class="error" role="alert" hidden></p>
+    </section>
+    <section id="race" class="panel race" aria-labelledby="race-title" hidden>
+      <div class="panel-heading">
+        <h2 id="race-title">Race Mode</h2>
+        <button id="race-replay" class="secondary" type="button">Replay race</button>
+      </div>
+      <div class="race-grid">
+        <section><h3>HNSW</h3><p id="race-hnsw" class="counter"></p>
+          <meter id="race-hnsw-meter" aria-label="HNSW distance calculations" min="0" max="1" value="0"></meter>
+          <p id="race-hnsw-time" class="status"></p>
+        </section>
+        <section><h3>Brute force</h3><p id="race-brute" class="counter"></p>
+          <meter id="race-brute-meter" aria-label="Brute-force distance calculations" min="0" max="1" value="0"></meter>
+          <p id="race-brute-time" class="status"></p>
+        </section>
+      </div>
+      <p id="race-summary" role="status"></p>
+    </section>
+    <section class="panel galaxy" aria-labelledby="galaxy-title">
+      <div class="panel-heading">
+        <h2 id="galaxy-title">Notes Galaxy</h2>
+        <div class="controls" aria-label="Galaxy zoom">
+          <button id="zoom-out" class="secondary" type="button" aria-label="Zoom out">−</button>
+          <button id="zoom-in" class="secondary" type="button" aria-label="Zoom in">+</button>
+          <button id="reset-map" class="secondary" type="button">Reset view</button>
+        </div>
+      </div>
+      <canvas id="galaxy" role="img" aria-label="Notes projected onto two axes, coloured by subject"></canvas>
+      <ul id="subjects" class="legend" aria-label="Subjects"></ul>
+      <p id="galaxy-info" class="status">Loading notes…</p>
+      <div id="galaxy-selection"></div>
+    </section>
+    <div class="workspace">
+      <section aria-labelledby="results-title">
+        <div class="section-heading">
+          <h2 id="results-title">Results</h2>
+          <p id="search-stats" role="status"></p>
+        </div>
+        <div id="results"><p class="empty">Search your indexed notes to find matching pages.</p></div>
+      </section>
+      <section class="replay" aria-labelledby="replay-title">
+        <h2 id="replay-title">Search Replay</h2>
+        <canvas id="graph" role="img" aria-label="HNSW search layers and traversal edges"></canvas>
+        <ul class="legend" aria-label="Replay legend">
+          <li class="entry">Entry</li><li class="visit">Visit</li><li class="accept">Accept</li>
+          <li class="hop">Hop</li><li class="drop">Drop</li><li class="result">Result</li>
+        </ul>
+        <div class="controls">
+          <button id="play" type="button" disabled>Play</button>
+          <button id="step" class="secondary" type="button" disabled>Step</button>
+          <label class="speed" for="speed">Speed
+            <input id="speed" type="range" min="1" max="80" value="20" aria-label="Replay steps per second">
+          </label>
+        </div>
+        <p id="replay-status" class="status">Search to start a replay.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
