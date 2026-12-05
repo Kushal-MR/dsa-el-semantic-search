@@ -56,7 +56,11 @@ for _name, _args, _return in (
     ("hnsw_search", _search_args, ct.c_int),
     ("hnsw_search_trace", _search_args + [ct.POINTER(TraceStep), ct.c_int, _INTS, _INTS], ct.c_int),
     ("hnsw_get_neighbours", [_INDEX, ct.c_int, ct.c_int, _INTS, ct.c_int], ct.c_int),
+    ("hnsw_mark_deleted", [_INDEX, ct.c_int], ct.c_int),
+    ("hnsw_is_deleted", [_INDEX, ct.c_int], ct.c_int),
+    ("hnsw_get_deleted_count", [_INDEX], ct.c_int),
     ("hnsw_get_max_level", [_INDEX], ct.c_int),
+    ("hnsw_get_node_level", [_INDEX, ct.c_int], ct.c_int),
     ("hnsw_get_count", [_INDEX], ct.c_int),
     ("hnsw_get_dim", [_INDEX], ct.c_int),
     ("hnsw_memory_usage", [_INDEX], HNSWMemory),
@@ -234,6 +238,45 @@ class HNSWIndex:
             written = _lib.hnsw_get_neighbours(handle, node_id, layer, ids.ctypes.data_as(_INTS),
                                                 count)
             return ids[:written]
+
+    @property
+    def deleted_count(self):
+        with self._lock:
+            return _lib.hnsw_get_deleted_count(self._require_open())
+
+    @property
+    def max_level(self):
+        with self._lock:
+            return _lib.hnsw_get_max_level(self._require_open())
+
+    def mark_deleted(self, node_id):
+        """Tombstone a node so search never returns it. True if newly marked."""
+        node_id = _integer("node_id", node_id, 0)
+        with self._lock:
+            result = _lib.hnsw_mark_deleted(self._require_open(), node_id)
+        if result < 0:
+            raise IndexError(f"Unknown node ID {node_id}")
+        return bool(result)
+
+    def is_deleted(self, node_id):
+        node_id = _integer("node_id", node_id, 0)
+        with self._lock:
+            result = _lib.hnsw_is_deleted(self._require_open(), node_id)
+        if result < 0:
+            raise IndexError(f"Unknown node ID {node_id}")
+        return bool(result)
+
+    def level_counts(self):
+        """How many nodes reach each layer, from layer 0 upwards."""
+        with self._lock:
+            handle = self._require_open()
+            top = _lib.hnsw_get_max_level(handle)
+            counts = [0] * (top + 1)
+            for node in range(_lib.hnsw_get_count(handle)):
+                # A node whose top layer is L appears on layers 0..L.
+                for layer in range(_lib.hnsw_get_node_level(handle, node) + 1):
+                    counts[layer] += 1
+            return counts
 
     def save(self, path):
         with self._lock:

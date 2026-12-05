@@ -45,7 +45,15 @@ HNSW_API int hnsw_search_trace(HNSW *index, const float *query, int k, int efSea
                       int *trace_len, int *truncated);
 /* Copies at most max_out IDs. Pass NULL and 0 to query the list size. */
 HNSW_API int hnsw_get_neighbours(const HNSW *index, int node_id, int layer, int *out_ids, int max_out);
+/* Tombstone deletion. A marked node is never returned by hnsw_search, but the
+   search still walks through it, so the graph stays connected.
+   mark returns 1 if newly marked, 0 if already marked, -1 for a bad ID. */
+HNSW_API int hnsw_mark_deleted(HNSW *index, int node_id);
+HNSW_API int hnsw_is_deleted(const HNSW *index, int node_id);
+HNSW_API int hnsw_get_deleted_count(const HNSW *index);
 HNSW_API int hnsw_get_max_level(const HNSW *index);
+/* The top layer of one node, or -1 for a bad ID. */
+HNSW_API int hnsw_get_node_level(const HNSW *index, int node_id);
 HNSW_API int hnsw_get_count(const HNSW *index);
 HNSW_API int hnsw_get_dim(const HNSW *index);
 /* Allocated vector and adjacency ID buffers, including their spare capacity. */

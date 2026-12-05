@@ -57,6 +57,13 @@ function resultCard(result) {
   const header = element("div", "", "result-heading");
   header.append(element("span", result.subject, "subject"), element("h3", result.file),
                 element("span", locationLabel(result), "page"));
+  if (typeof result.dist === "number") {
+    // Cosine distance 0 = same meaning, 1 = unrelated. Show it as a match percentage.
+    const match = Math.max(0, Math.min(100, Math.round((1 - result.dist) * 100)));
+    const badge = element("span", match + "% match", "match");
+    badge.style.setProperty("--match", match + "%");
+    header.append(badge);
+  }
   const actions = element("div", "", "actions");
   const button = element("button", "Related", "secondary");
   button.type = "button";
@@ -265,12 +272,14 @@ const galaxy = new Galaxy(byId("galaxy"), byId("subjects"), byId("galaxy-info"),
 const replay = new Replay(byId("graph"));
 const searchError = byId("search-error");
 const reindex = byId("reindex");
-let poll, lastReindex, galaxySelection = 0;
+let galaxySelection = 0;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-async function loadGalaxy() {
+async function loadGalaxy(highlightNew = false) {
   try {
-    galaxy.setPoints(await request("/galaxy"));
+    const before = new Set(galaxy.points.keys());
+    const rows = await request("/galaxy");
+    galaxy.setPoints(rows, highlightNew ? rows.filter(row => !before.has(row.id)).map(row => row.id) : []);
     replay.draw();
   } catch (error) {
     galaxy.setPoints([]);
@@ -306,6 +315,9 @@ function setRace(data) {
   }
   byId("race-hnsw-time").textContent = data.hnsw.time_ms.toFixed(3) + " ms";
   byId("race-brute-time").textContent = data.brute_force.time_ms.toFixed(3) + " ms";
+  byId("p-checked").textContent = fmt(data.hnsw.distance_computations);
+  byId("p-checked-sub").textContent = "of " + fmt(data.chunks_total)
+    + " chunks compared for the last question; brute force compares all of them";
 }
 
 function updateRace(cursor, length) {
@@ -316,17 +328,28 @@ function updateRace(cursor, length) {
   const bruteCount = done ? brute.distance_computations
     : Math.floor(brute.distance_computations * cursor / length);
   const meter = (key, current, end) => {
-    byId("race-" + key).textContent = current + " / " + end;
+    byId("race-" + key).textContent = fmt(current) + " / " + fmt(end);
     const bar = byId("race-" + key + "-meter");
     bar.max = Math.max(1, end);
     bar.value = current;
   };
   meter("hnsw", graphCount, Math.max(total, hnsw.distance_computations));
   meter("brute", bruteCount, brute.distance_computations);
-  byId("race-summary").textContent = done ? "HNSW checked " + hnsw.distance_computations
-    + " of " + total + " (" + (total ? 100 * hnsw.distance_computations / total : 0).toFixed(1)
-    + "%), recall " + (100 * recall).toFixed(1) + "%" : "";
+  if (!done) {
+    byId("race-summary").textContent = "";
+    return;
+  }
+  const share = total ? 100 * hnsw.distance_computations / total : 0;
+  const speed = hnsw.time_ms > 0 ? brute.time_ms / hnsw.time_ms : 0;
+  const same = Math.round(recall * raceData.hnsw.results.length);
+  byId("race-summary").replaceChildren(
+    element("strong", "HNSW compared the question with " + fmt(hnsw.distance_computations)
+      + " of " + fmt(total) + " chunks (" + share.toFixed(1) + "%)"),
+    element("span", " and returned " + same + " of the same " + raceData.hnsw.results.length
+      + " answers as brute force" + (speed >= 1.05 ? ", " + speed.toFixed(1) + "× faster." : ".")));
 }
+
+const fmt = (n) => Number(n).toLocaleString("en-IN");
 
 byId("zoom-in").addEventListener("click", () => galaxy.zoomBy(1.3));
 byId("zoom-out").addEventListener("click", () => galaxy.zoomBy(1 / 1.3));
@@ -339,37 +362,120 @@ byId("race-replay").addEventListener("click", () => {
   else replay.toggle();
 });
 
+let lastRevision = null, statusTimer = null;
+
+function ago(seconds) {
+  if (seconds < 60) return Math.max(1, Math.round(seconds)) + " s ago";
+  if (seconds < 3600) return Math.round(seconds / 60) + " min ago";
+  return Math.round(seconds / 3600) + " h ago";
+}
+
+const activityText = {
+  added: ["+", "inserted into the graph"], changed: ["~", "re-indexed after an edit"],
+  removed: ["−", "tombstoned"], compacted: ["⟲", "graph compacted"],
+  rebuilt: ["⟲", "full rebuild"], error: ["!", "could not be read"],
+};
+
+function renderStatus(info) {
+  byId("p-files").textContent = fmt(info.files_total || 0);
+  byId("p-files-sub").textContent = (info.subjects || []).length
+    ? "files · " + info.subjects.join(", ") : "files";
+  byId("p-chunks").textContent = fmt(info.chunks_total || 0);
+  const layers = info.layers || [];
+  byId("p-layers").textContent = layers.length || "–";
+  byId("p-layers-sub").textContent = layers.length ? "layers · " + layers.map((n, i) =>
+    "L" + i + ": " + fmt(n)).reverse().join(" · ") : "layers";
+  byId("l-tombstones").textContent = fmt(info.tombstones || 0);
+
+  const pill = byId("live-pill");
+  pill.hidden = !info.watching;
+  pill.classList.toggle("busy", !!info.updating);
+  const last = (info.activity || [])[0];
+  byId("live-text").textContent = info.updating ? "Updating index…"
+    : "Watching notes folder" + (last ? " · last change " + ago(Date.now() / 1000 - last.time) : "");
+
+  const list = byId("activity");
+  const rows = (info.activity || []).map(event => {
+    const [icon, verb] = activityText[event.kind] || ["•", event.kind];
+    const item = element("li", "", "activity-row " + event.kind);
+    const what = event.kind === "error" ? event.detail : (event.chunks + " chunk"
+      + (event.chunks === 1 ? "" : "s") + " " + verb + " · " + event.seconds + " s");
+    item.append(element("span", icon, "icon"), element("span", event.file, "file"),
+                element("span", what, "what"),
+                element("span", ago(Date.now() / 1000 - event.time), "when"));
+    return item;
+  });
+  list.replaceChildren(...(rows.length ? rows : [element("li",
+    info.watching ? "No changes yet. Add a PDF to the notes folder and watch it appear."
+      : "Live updates start after the first full index.", "empty-row")]));
+}
+
 async function showIndexStatus() {
-  clearTimeout(poll);
+  clearTimeout(statusTimer);
   try {
     const info = await request("/status");
     reindex.disabled = info.status === "running";
     byId("index-status").textContent = info.error || (info.status === "running" ? info.phase
-      : info.search_error || (info.status === "ready" ? info.phase : ""));
-    if (lastReindex === "running" && info.status === "ready") {
-      setRace(null);
-      replay.load([], false);
-      galaxy.showSearch([], []);
-      relatedOwner = null;
-      galaxySelection++;
-      byId("galaxy-selection").replaceChildren();
-      byId("search-stats").textContent = "";
-      byId("results").replaceChildren(element("p", "Search the updated notes.", "empty"));
-      await loadGalaxy();
+      : info.search_error || "");
+    renderStatus(info);
+    if (lastRevision !== null && info.revision !== lastRevision) {
+      const kind = info.activity?.[0]?.kind;
+      if (kind === "rebuilt" || kind === "compacted" || info.status === "ready") {
+        // Chunk IDs were renumbered, so old results and traces no longer apply.
+        setRace(null);
+        replay.load([], false);
+        galaxy.showSearch([], []);
+        relatedOwner = null;
+        galaxySelection++;
+        byId("galaxy-selection").replaceChildren();
+        byId("search-stats").textContent = "";
+        byId("results").replaceChildren(element("p", "The index was rebuilt. Search again.", "empty"));
+      }
+      await loadGalaxy(true);
     }
-    lastReindex = info.status;
-    if (info.status === "running") poll = setTimeout(showIndexStatus, 750);
+    lastRevision = info.revision;
+    statusTimer = setTimeout(showIndexStatus, info.status === "running" || info.updating ? 750 : 3000);
   } catch (error) {
     reindex.disabled = false;
     byId("index-status").textContent = error.message;
+    statusTimer = setTimeout(showIndexStatus, 5000);
   }
 }
+
+async function loadScale() {
+  try {
+    const rows = await request("/benchmarks");
+    byId("scale-rows").replaceChildren(...rows.map(row => {
+      const tr = element("tr");
+      tr.append(element("td", fmt(row.n)), element("td", row.brute_ms.toFixed(1) + " ms"),
+                element("td", row.hnsw_ms.toFixed(2) + " ms"),
+                element("td", Math.round(row.brute_ms / row.hnsw_ms) + "×", "faster"),
+                element("td", (100 * row.recall).toFixed(1) + "%"));
+      return tr;
+    }));
+  } catch (error) {
+    byId("scale-rows").replaceChildren(element("tr", "", ""));
+  }
+}
+
+const EXAMPLES = [
+  "how does round robin scheduling work", "what is a threaded binary tree",
+  "circular queue overflow condition", "what is quantum entanglement", "deadlock prevention",
+];
+byId("examples").append(...EXAMPLES.map(text => {
+  const chip = element("button", text, "chip");
+  chip.type = "button";
+  chip.addEventListener("click", () => {
+    byId("question").value = text;
+    byId("search-form").requestSubmit();
+  });
+  return chip;
+}));
 
 reindex.addEventListener("click", async () => {
   reindex.disabled = true;
   try {
     await request("/reindex", { method: "POST" });
-    lastReindex = "running";
     await showIndexStatus();
   } catch (error) {
     byId("index-status").textContent = error.message;
@@ -386,23 +492,27 @@ byId("search-form").addEventListener("submit", async (event) => {
     return;
   }
   const button = byId("search-button");
-  const raceButton = byId("race-button");
-  const racing = event.submitter === raceButton;
-  if (button.disabled || raceButton.disabled) return;
+  if (button.disabled) return;
   searchError.hidden = true;
-  button.disabled = raceButton.disabled = true;
-  (racing ? raceButton : button).textContent = racing ? "Comparing…" : "Searching…";
+  button.disabled = true;
+  button.textContent = "Searching…";
+  const post = (url) => request(url, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ query, ef_search: Number(byId("ef").value) }),
+  });
   try {
-    const data = await request(racing ? "/race" : "/search", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query }),
-    });
+    // Every search also runs brute force, so the comparison is always on screen.
+    let data, racing = true;
+    try {
+      data = await post("/race");
+    } catch (error) {
+      racing = false;
+      data = await post("/search");
+    }
     const results = racing ? data.hnsw.results : data.results;
     const total = racing ? data.chunks_total : data.stats.chunks_total;
     const checks = racing ? data.hnsw.distance_computations : data.stats.distance_computations;
-    byId("search-stats").textContent = "searched " + total +
-      " chunks, checked only " + checks + " of them";
+    byId("search-stats").textContent = "compared with " + fmt(checks) + " of " + fmt(total) + " chunks";
     byId("results").replaceChildren(...(results.length
       ? results.map(resultCard) : [element("p", "No matching notes.", "empty")]));
     setRace(racing ? data : null);
@@ -411,6 +521,8 @@ byId("search-form").addEventListener("submit", async (event) => {
     byId("galaxy-selection").replaceChildren();
     galaxy.showSearch(results, data.trace);
     replay.load(data.trace, data.trace_truncated);
+    // Pace the replay so any search plays back in about six seconds.
+    byId("speed").value = Math.max(5, Math.min(600, Math.round(data.trace.length / 6)));
     if (data.trace.length) {
       if (reduceMotion.matches) replay.advance(data.trace.length);
       else replay.toggle();
@@ -420,10 +532,10 @@ byId("search-form").addEventListener("submit", async (event) => {
     searchError.hidden = false;
   } finally {
     button.textContent = "Search";
-    raceButton.textContent = "Run race";
-    button.disabled = raceButton.disabled = false;
+    button.disabled = false;
   }
 });
 
 showIndexStatus();
 loadGalaxy();
+loadScale();

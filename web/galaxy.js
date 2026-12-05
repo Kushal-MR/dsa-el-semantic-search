@@ -52,8 +52,8 @@ class Galaxy {
     canvas.addEventListener("pointerleave", () => this.describe());
   }
 
-  setPoints(rows) {
-    const palette = ["#177463", "#a65522", "#7057a8", "#3265a4", "#9e4266", "#61772b"];
+  setPoints(rows, fresh = []) {
+    const palette = ["#177463", "#c0611d", "#7057a8", "#2f6fbf", "#b8406f", "#6d8a1f", "#8a6a12", "#2a8a9a"];
     this.points = new Map(rows.map(row => [row.id, row]));
     const subjects = [...new Set(rows.map(row => row.subject))].sort();
     this.colours = new Map(subjects.map((subject, i) =>
@@ -65,12 +65,29 @@ class Galaxy {
       return item;
     }));
     this.describe();
-    this.draw();
+    this.flash(fresh);
+  }
+
+  /* Newly inserted chunks pulse for a few seconds so live updates are visible. */
+  flash(ids) {
+    this.fresh = new Set(ids);
+    this.freshStart = performance.now();
+    cancelAnimationFrame(this.flashFrame);
+    const tick = () => {
+      this.draw();
+      if (this.fresh.size && performance.now() - this.freshStart < 6000) {
+        this.flashFrame = requestAnimationFrame(tick);
+      } else {
+        this.fresh = new Set();
+        this.draw();
+      }
+    };
+    tick();
   }
 
   describe(point) {
     this.info.textContent = point ? point.subject + " · " + point.file + " · " + locationLabel(point)
-      : this.points.size + " chunks · Drag to pan, scroll or use the buttons to zoom.";
+      : this.points.size.toLocaleString("en-IN") + " chunks · hover a dot to see its file, click to open it · drag to pan, scroll to zoom";
   }
 
   reset() {
@@ -133,7 +150,7 @@ class Galaxy {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const visited = new Set(), edges = new Set();
-    ctx.strokeStyle = "rgba(20, 65, 58, .14)";
+    ctx.strokeStyle = "rgba(20, 65, 58, .06)";
     ctx.beginPath();
     for (const step of this.trace) {
       const target = this.points.get(step.node_id), source = this.points.get(step.from_id);
@@ -155,6 +172,14 @@ class Galaxy {
         ctx.arc(x, y, result || related ? 10 : 8, 0, 2 * Math.PI);
         ctx.strokeStyle = related ? "#b66b10" : result ? "#184eab" : "rgba(20, 65, 58, .25)";
         ctx.lineWidth = result || related ? 2 : 1;
+        ctx.stroke();
+      }
+      if (this.fresh?.has(point.id)) {
+        const phase = ((performance.now() - this.freshStart) % 1200) / 1200;
+        ctx.beginPath();
+        ctx.arc(x, y, 6 + phase * 16, 0, 2 * Math.PI);
+        ctx.strokeStyle = "rgba(214, 120, 20, " + (1 - phase) + ")";
+        ctx.lineWidth = 2.5;
         ctx.stroke();
       }
       ctx.beginPath();

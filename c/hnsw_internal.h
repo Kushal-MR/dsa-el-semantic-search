@@ -38,7 +38,17 @@ struct HNSW {
     double level_scale;
     uint32_t random_state;
     NeighbourMode neighbour_mode;
+    /* Tombstones: deleted[id] == 1 hides a node from search results. The node
+       stays in the graph so paths through it still work. */
+    uint8_t *deleted;
+    size_t deleted_capacity;
+    size_t deleted_count;
 };
+
+static inline int hnsw_node_deleted(const HNSW *index, int32_t id)
+{
+    return (size_t)id < index->deleted_capacity && index->deleted[id];
+}
 
 static inline size_t hnsw_degree_limit(const HNSW *index, int layer)
 {

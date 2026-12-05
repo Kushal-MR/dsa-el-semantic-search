@@ -1,0 +1,6 @@
+{
+  "notes_dir": "G:/Other computers/My Laptop/College Work/@@@ENGINEERING@@@/SEM 3",
+  "subjects": ["ADLD", "DSA", "Math", "OS", "QCE", "BioInspired"],
+  "exclude": ["DSA/EL", "BioInspired/EL"],
+  "watch_seconds": 3
+}

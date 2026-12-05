@@ -19,7 +19,7 @@ BASE_CFLAGS += -fPIC -fvisibility=hidden
 endif
 
 CORE = distance heap vector_store bruteforce hnsw hnsw_io
-TESTS = test_distance test_heap test_search_layer test_recall test_persistence test_trace
+TESTS = test_distance test_heap test_search_layer test_recall test_persistence test_trace test_delete
 CORE_OBJECTS = $(addprefix $(BUILD)/,$(addsuffix .o,$(CORE)))
 TEST_OBJECTS = $(addprefix $(BUILD)/,$(addsuffix .o,$(TESTS)))
 TEST_BINS = $(addprefix $(BUILD)/,$(addsuffix $(EXE),$(TESTS)))
@@ -82,6 +82,7 @@ test: $(TEST_BINS) $(CLI)
 	"./$(BUILD)/test_recall$(EXE)"
 	"./$(BUILD)/test_persistence$(EXE)" "$(BUILD)/test_persistence.hnsw"
 	"./$(BUILD)/test_trace$(EXE)"
+	"./$(BUILD)/test_delete$(EXE)"
 	"./$(CLI)" test
 
 $(BENCH_RESULTS):

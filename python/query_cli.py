@@ -24,6 +24,10 @@ def load_index_bundle(output):
             for i, row in enumerate(metadata)
         ):
             raise ValueError("Metadata IDs do not match the loaded index")
+        # Tombstones live in meta.json; restore them in the C index.
+        for row in metadata:
+            if row.get("deleted"):
+                index.mark_deleted(row["id"])
     except Exception:
         index.close()
         raise

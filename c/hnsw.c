@@ -44,9 +44,12 @@ static float distance_to_node(const struct HNSW *index, const float *query, int3
     return distance_normalized(index->vectors.metric, query, vector, index->vectors.dim);
 }
 
+/* skip_deleted is set only for the final layer-0 search of a query. Deleted
+   nodes are still expanded as candidates, so the search can pass through them,
+   but they never enter the result heap. Insertion keeps them as neighbours. */
 SEARCH_INLINE int search_layer_impl(HNSW *index, const float *query, const HeapItem *entries,
                                      size_t entry_count, size_t ef, int layer, SearchStats *stats,
-                                     Trace *trace)
+                                     Trace *trace, int skip_deleted)
 {
     Heap *candidates = &index->candidates, *results = &index->results;
     candidates->count = 0;
@@ -67,7 +70,9 @@ SEARCH_INLINE int search_layer_impl(HNSW *index, const float *query, const HeapI
         if (!heap_push(candidates, entry)) {
             return 0;
         }
-        heap_keep_nearest(results, entry, ef);
+        if (!(skip_deleted && hnsw_node_deleted(index, entry.id))) {
+            heap_keep_nearest(results, entry, ef);
+        }
     }
 
     HeapItem current;
@@ -100,8 +105,10 @@ SEARCH_INLINE int search_layer_impl(HNSW *index, const float *query, const HeapI
                 if (!heap_push(candidates, item)) {
                     return 0;
                 }
-                heap_keep_nearest(results, item, ef);
-                record_step(trace, layer, item, TRACE_ACCEPT, current.id);
+                if (!(skip_deleted && hnsw_node_deleted(index, id))) {
+                    heap_keep_nearest(results, item, ef);
+                    record_step(trace, layer, item, TRACE_ACCEPT, current.id);
+                }
             }
         }
     }
@@ -111,7 +118,7 @@ SEARCH_INLINE int search_layer_impl(HNSW *index, const float *query, const HeapI
 int search_layer(HNSW *index, const float *query, const HeapItem *entries,
                  size_t entry_count, size_t ef, int layer, SearchStats *stats)
 {
-    return search_layer_impl(index, query, entries, entry_count, ef, layer, stats, NULL);
+    return search_layer_impl(index, query, entries, entry_count, ef, layer, stats, NULL, 0);
 }
 
 HNSW *hnsw_create(int dim, Metric metric, int M, int efConstruction, uint32_t seed)
@@ -182,6 +189,7 @@ void hnsw_free(HNSW *index)
     free(index->entry_buffer);
     free(index->prune_buffer);
     free(index->normalized_query);
+    free(index->deleted);
     vector_store_free(&index->vectors);
     heap_free(&index->candidates);
     heap_free(&index->results);
@@ -233,7 +241,7 @@ SEARCH_INLINE int greedy_descent(HNSW *index, const float *query, int bottom, He
         ++stats->distance_computations;
     }
     for (int layer = index->max_level; layer > bottom; --layer) {
-        if (!search_layer_impl(index, query, entry, 1, 1, layer, stats, trace)) {
+        if (!search_layer_impl(index, query, entry, 1, 1, layer, stats, trace, 0)) {
             return 0;
         }
         *entry = *heap_peek(&index->results);
@@ -458,14 +466,18 @@ SEARCH_INLINE int search_impl(HNSW *index, const float *query, int k, int efSear
     } else if (!vector_is_finite(query, dim)) {
         return -1;
     }
-    size_t limit = (size_t)k < n ? (size_t)k : n;
+    size_t live = n - index->deleted_count;
+    if (live == 0) {
+        return 0;
+    }
+    size_t limit = (size_t)k < live ? (size_t)k : live;
     size_t ef = (size_t)efSearch > limit ? (size_t)efSearch : limit;
     if (ef > n) {
         ef = n;
     }
     HeapItem entry;
     if (!greedy_descent(index, query, 0, &entry, stats, trace) ||
-        !search_layer_impl(index, query, &entry, 1, ef, 0, stats, trace)) {
+        !search_layer_impl(index, query, &entry, 1, ef, 0, stats, trace, 1)) {
         return -1;
     }
     Heap *results = &index->results;
@@ -538,9 +550,54 @@ int hnsw_get_neighbours(const HNSW *index, int node_id, int layer, int *out_ids,
     return count;
 }
 
+int hnsw_mark_deleted(HNSW *index, int node_id)
+{
+    if (!index || node_id < 0 || (size_t)node_id >= index->vectors.count) {
+        return -1;
+    }
+    if ((size_t)node_id >= index->deleted_capacity) {
+        /* Grow to cover every current node; new slots start as not deleted. */
+        size_t old = index->deleted_capacity;
+        uint8_t *flags = array_grow(index->deleted, &index->deleted_capacity,
+                                    index->vectors.count, sizeof(*flags));
+        if (!flags) {
+            return -1;
+        }
+        memset(flags + old, 0, index->deleted_capacity - old);
+        index->deleted = flags;
+    }
+    if (index->deleted[node_id]) {
+        return 0;
+    }
+    index->deleted[node_id] = 1;
+    ++index->deleted_count;
+    return 1;
+}
+
+int hnsw_is_deleted(const HNSW *index, int node_id)
+{
+    if (!index || node_id < 0 || (size_t)node_id >= index->vectors.count) {
+        return -1;
+    }
+    return hnsw_node_deleted(index, node_id);
+}
+
+int hnsw_get_deleted_count(const HNSW *index)
+{
+    return index ? (int)index->deleted_count : -1;
+}
+
 int hnsw_get_max_level(const HNSW *index)
 {
     return index ? index->max_level : -1;
+}
+
+int hnsw_get_node_level(const HNSW *index, int node_id)
+{
+    if (!index || node_id < 0 || (size_t)node_id >= index->vectors.count) {
+        return -1;
+    }
+    return index->nodes[node_id].level;
 }
 
 int hnsw_get_count(const HNSW *index)

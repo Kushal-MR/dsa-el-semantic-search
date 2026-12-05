@@ -11,11 +11,13 @@ from time import perf_counter
 import numpy as np
 
 if __package__:
+    from .config import NotesConfig, load_config
     from .hnsw_wrapper import HNSWIndex
     from .note_formats import EXTRACTORS, SUBJECT_MAP, UNSUPPORTED, chunk_page
     from .projection import write_projection
     from .sample_notes import create_samples
 else:
+    from config import NotesConfig, load_config
     from hnsw_wrapper import HNSWIndex
     from note_formats import EXTRACTORS, SUBJECT_MAP, UNSUPPORTED, chunk_page
     from projection import write_projection
@@ -41,43 +43,97 @@ class IngestStats:
     files_by_format: dict = field(default_factory=Counter)
     chunks_by_format: dict = field(default_factory=Counter)
     unsupported: list = field(default_factory=list)
+    failed: list = field(default_factory=list)
 
 
-def read_notes(notes, stats, log):
-    texts, metadata = [], []
+def list_note_files(notes, config=None):
+    """Map each readable note (relative path) to (path, size, mtime_ns).
+
+    Also returns the unsupported files found. size and mtime act as a cheap
+    fingerprint: if either changes, the file is treated as edited.
+    """
+    config = config or NotesConfig()
+    files, unsupported = {}, []
     for path in sorted(notes.rglob("*")):
         extension = path.suffix[1:].lower()
-        if (extension not in EXTRACTORS and extension not in UNSUPPORTED) or not path.is_file():
+        if extension not in EXTRACTORS and extension not in UNSUPPORTED:
             continue
         relative = path.relative_to(notes)
-        if any(part.startswith((".", "~$")) for part in relative.parts):
+        if not config.allows(relative) or not path.is_file():
             continue
         name = relative.as_posix()
         if extension in UNSUPPORTED:
-            stats.unsupported.append(name)
-            log(f"unsupported: {name}")
+            unsupported.append(name)
             continue
-        format_name = "html" if extension in {"html", "htm"} else extension
+        info = path.stat()
+        files[name] = (path, info.st_size, info.st_mtime_ns)
+    return files, unsupported
+
+
+def extract_file(path, name, stats=None, log=print):
+    """Return (texts, metadata rows without IDs) for one note file."""
+    extension = path.suffix[1:].lower()
+    format_name = "html" if extension in {"html", "htm"} else extension
+    parts = name.split("/")
+    folder = parts[0] if len(parts) > 1 else "Unsorted"
+    subject = SUBJECT_MAP.get(folder, folder)
+    if stats:
         stats.files_by_format[format_name] += 1
         stats.pdfs += format_name == "pdf"
-        folder = relative.parts[0] if len(relative.parts) > 1 else "Unsorted"
-        subject = SUBJECT_MAP.get(folder, folder)
-        for location, section, text in EXTRACTORS[extension](path):
-            chunks = list(chunk_page(text)) if format_name in {"pdf", "pptx"} else [text]
-            if format_name == "pdf":
-                stats.pages += 1
-                if not chunks:
-                    stats.skipped_pages += 1
-                    reason = "no text" if not text else "fewer than 20 words"
-                    log(f"{name} page {location} skipped: {reason}")
-            for chunk in chunks:
-                metadata.append(dict(id=len(texts), subject=subject, file=name,
-                                     format=format_name, location=location, section=section,
-                                     page=location, snippet=chunk[:200]))
+    texts, rows = [], []
+    for location, section, text in EXTRACTORS[extension](path):
+        chunks = list(chunk_page(text)) if format_name in {"pdf", "pptx"} else [text]
+        if format_name == "pdf" and stats:
+            stats.pages += 1
+            if not chunks:
+                stats.skipped_pages += 1
+                reason = "no text" if not text else "fewer than 20 words"
+                log(f"{name} page {location} skipped: {reason}")
+        for chunk in chunks:
+            rows.append(dict(subject=subject, file=name, format=format_name, location=location,
+                             section=section, page=location, snippet=chunk[:200]))
+            if stats:
                 stats.chunks_by_format[format_name] += 1
-                texts.append(chunk)
+            texts.append(chunk)
+    return texts, rows
+
+
+def read_notes(notes, stats, log, config=None, manifest=None):
+    """Extract every note. If manifest is a dict, fill it with each file's fingerprint and IDs."""
+    files, unsupported = list_note_files(notes, config)
+    for name in unsupported:
+        stats.unsupported.append(name)
+        log(f"unsupported: {name}")
+    texts, metadata = [], []
+    for name, (path, size, mtime) in files.items():
+        try:
+            file_texts, rows = extract_file(path, name, stats, log)
+        except Exception as exc:  # one broken file must not stop the whole library
+            log(f"{name} skipped: {exc}")
+            stats.failed.append(name)
+            continue
+        first = len(texts)
+        for row, text in zip(rows, file_texts):
+            metadata.append(dict(id=len(texts), **row))
+            texts.append(text)
+        if manifest is not None:
+            manifest[name] = {"size": size, "mtime_ns": mtime,
+                              "ids": list(range(first, len(texts)))}
     stats.chunks = len(texts)
     return texts, metadata
+
+
+def write_manifest(path, files):
+    path.write_text(json.dumps({"version": 1, "files": files}, indent=1) + "\n",
+                    encoding="utf-8")
+
+
+def load_manifest(output):
+    path = Path(output) / "manifest.json"
+    if not path.exists():
+        return None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data.get("files", {})
 
 
 def load_model(*, download=False):
@@ -94,7 +150,7 @@ def embed(model, texts, *, batch_size=32):
 
 
 def ingest(notes=DEFAULT_NOTES, output=DEFAULT_OUTPUT, *, download=False, log=print,
-           encoder=None, progress=None):
+           encoder=None, progress=None, config=None):
     notes, output = Path(notes), Path(output)
     if progress:
         progress("Extracting notes")
@@ -103,7 +159,8 @@ def ingest(notes=DEFAULT_NOTES, output=DEFAULT_OUTPUT, *, download=False, log=pr
     if not notes.is_dir():
         raise ValueError(f"Notes path is not a directory: {notes}")
     stats = IngestStats()
-    texts, metadata = read_notes(notes, stats, log)
+    manifest = {}
+    texts, metadata = read_notes(notes, stats, log, config, manifest)
     if not texts:
         raise ValueError(f"No indexable note chunks found in {notes}")
 
@@ -136,23 +193,29 @@ def ingest(notes=DEFAULT_NOTES, output=DEFAULT_OUTPUT, *, download=False, log=pr
             if ids.tolist() != list(range(stats.chunks)) or index.count != stats.chunks:
                 raise RuntimeError("Index IDs do not match metadata IDs")
             index.save(stage / "index.bin")
-        for name in ("vectors.npy", "meta.json", "index.bin", "projection.json"):
+        write_manifest(stage / "manifest.json", manifest)
+        for name in ("vectors.npy", "meta.json", "index.bin", "projection.json", "manifest.json"):
             (stage / name).replace(output / name)
     return stats
 
 
 def main():
+    config = load_config()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--notes-dir", type=Path, default=DEFAULT_NOTES)
+    parser.add_argument("--notes-dir", type=Path, default=config.notes_dir)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--download-model", action="store_true",
                         help="allow a one-time download of all-MiniLM-L6-v2")
     args = parser.parse_args()
     try:
-        stats = ingest(args.notes_dir, args.output_dir, download=args.download_model)
+        stats = ingest(args.notes_dir, args.output_dir, download=args.download_model,
+                       config=config)
     except (OSError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")
     print(f"PDFs={stats.pdfs} pages={stats.pages} skipped_pages={stats.skipped_pages} chunks={stats.chunks}")
+    print("files by format:", dict(stats.files_by_format))
+    if stats.unsupported or stats.failed:
+        print("not read:", stats.unsupported + stats.failed)
     print(f"model_load_s={stats.model_load_s:.6f} "
           f"embedding_ms_per_chunk={stats.embedding_s_per_chunk * 1000:.6f} "
           f"index_build_s={stats.index_build_s:.6f}")

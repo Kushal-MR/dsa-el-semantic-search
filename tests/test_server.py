@@ -40,7 +40,7 @@ def test_search(client):
     assert data["trace"][0]["event"] == "TRACE_ENTRY"
     assert not data["trace_truncated"]
     assert client.get("/").status_code == client.get("/web/").status_code == 200
-    assert "Search Replay" in client.get("/").text
+    assert "How HNSW found them" in client.get("/").text
 
 
 @pytest.mark.parametrize("fields", [
